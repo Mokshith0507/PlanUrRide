@@ -8,6 +8,7 @@ import { type ReactNode } from 'react';
 
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { RidePoolProvider, useRidePool } from '@/context/RidePoolContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { Spinner } from '@/components/ui/Common';
 
 import { Login } from '@/screens/auth/Login';
@@ -30,7 +31,7 @@ import { AdminPanel } from '@/screens/admin/AdminPanel';
 
 function LoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
       <Spinner size="lg" />
     </div>
   );
@@ -270,13 +271,15 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <RidePoolProvider>
-          <AppRoutes />
-        </RidePoolProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <RidePoolProvider>
+            <AppRoutes />
+          </RidePoolProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

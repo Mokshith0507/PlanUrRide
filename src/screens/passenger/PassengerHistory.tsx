@@ -24,10 +24,14 @@ import type { Ride } from '@/types';
 
 export function PassengerHistory() {
   const { profile } = useAuth();
-  const { bookings, poolPayments } = useRidePool();
+  const { bookings, poolPayments, syncFromStorage } = useRidePool();
   const navigate = useNavigate();
   const [supabaseRides, setSupabaseRides] = useState<Ride[]>([]);
   const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    syncFromStorage();
+  }, [syncFromStorage]);
 
   useEffect(() => {
     if (!profile?.id) {
@@ -72,7 +76,6 @@ export function PassengerHistory() {
     const items: HistoryDisplayItem[] = [];
     const seenRoutes = new Set<string>();
 
-    // Completed/cancelled bookings from shared localStorage
     for (const b of bookings) {
       if (b.status !== 'COMPLETED' && b.status !== 'CANCELLED') continue;
       seenRoutes.add(`${b.routeLabel}|${b.fare}`);
@@ -89,7 +92,6 @@ export function PassengerHistory() {
       });
     }
 
-    // Completed ride payments from shared localStorage
     for (const p of poolPayments) {
       if (seenRoutes.has(`${p.route}|${p.amount}`)) continue;
       seenRoutes.add(`${p.route}|${p.amount}`);
@@ -109,7 +111,6 @@ export function PassengerHistory() {
       });
     }
 
-    // Include Supabase rides when available
     for (const ride of supabaseRides) {
       items.push({
         id: `sb-${ride.id}`,
@@ -124,7 +125,6 @@ export function PassengerHistory() {
       });
     }
 
-    // Pre-seed realistic demo past rides so evaluators see populated history
     for (const seed of DEMO_PAST_RIDES_SEED) {
       const alreadyPresent = items.some(
         (item) => item.route === seed.route && item.fare === seed.fare
@@ -150,7 +150,7 @@ export function PassengerHistory() {
       ) : (
         <div className="space-y-3">
           {syncing && (
-            <p className="text-[11px] text-slate-400 text-center">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
               Syncing latest rides…
             </p>
           )}
@@ -166,11 +166,11 @@ export function PassengerHistory() {
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-slate-900 text-sm">
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
                     {item.code}
                   </span>
                   {item.mode && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       {item.mode === 'city_lift' ? 'City Lift' : 'Outstation'}
                     </span>
                   )}
@@ -178,8 +178,8 @@ export function PassengerHistory() {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                         item.paymentMethod === 'UPI'
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                       }`}
                     >
                       {item.paymentMethod}
@@ -189,30 +189,39 @@ export function PassengerHistory() {
                 <StatusBadge status={item.status} />
               </div>
 
-              <div className="flex items-center gap-2 text-sm text-slate-700 font-medium mb-2">
-                <MapPin size={14} className="text-emerald-600 shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 font-medium mb-2">
+                <MapPin
+                  size={14}
+                  className="text-emerald-600 dark:text-emerald-400 shrink-0"
+                />
                 <span className="truncate">{item.route}</span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1">
-                    <User size={13} className="text-slate-400" />
+                    <User size={13} className="text-slate-400 dark:text-slate-500" />
                     {item.counterpartyName}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-slate-400">
+                  <span className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500">
                     <Clock size={12} />
                     {formatDate(item.date)}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <IndianRupee size={14} className="text-emerald-600" />
-                  <span className="font-bold text-slate-900 text-sm">
+                  <IndianRupee
+                    size={14}
+                    className="text-emerald-600 dark:text-emerald-400"
+                  />
+                  <span className="font-bold text-slate-900 dark:text-white text-sm">
                     {formatCurrency(item.fare)}
                   </span>
                   {item.source === 'supabase' && (
-                    <ChevronRight size={16} className="text-slate-300 ml-0.5" />
+                    <ChevronRight
+                      size={16}
+                      className="text-slate-300 dark:text-slate-600 ml-0.5"
+                    />
                   )}
                 </div>
               </div>

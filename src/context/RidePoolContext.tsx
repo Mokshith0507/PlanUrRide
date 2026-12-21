@@ -63,6 +63,14 @@ function writeScopedProfile(accountKey: string, prefs: UserProfilePrefs): void {
   writeJson(getProfileStorageKey(accountKey), prefs);
 }
 
+const SYNC_EVENT = 'planurride-sync';
+
+function dispatchSyncEvent(): void {
+  window.setTimeout(() => {
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT));
+  }, 0);
+}
+
 function clearLegacyProfileKeys(): void {
   localStorage.removeItem(STORAGE_KEYS.LEGACY_NAME);
   localStorage.removeItem(STORAGE_KEYS.LEGACY_GENDER);
@@ -304,6 +312,7 @@ interface RidePoolContextValue {
   trips: PoolTrip[];
   bookings: PoolBooking[];
   poolPayments: PoolPayment[];
+  syncFromStorage: () => void;
   publishTrip: (input: PublishTripInput) => PoolTrip;
   bookSeat: (
     tripId: string,
@@ -318,7 +327,10 @@ interface RidePoolContextValue {
     enteredOtp: string
   ) => { ok: boolean; error?: string };
   completeRideWithPayment: (input: CompleteRidePaymentInput) => PoolPayment;
-  completeOrClearTrip: (tripId: string) => void;
+  completeOrClearTrip: (
+    tripId: string,
+    finalStatus?: 'COMPLETED' | 'CANCELLED'
+  ) => void;
 }
 
 const RidePoolContext = createContext<RidePoolContextValue | undefined>(undefined);
@@ -434,7 +446,28 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
     return seeded;
   });
 
-  // Sync across tabs via storage event
+  const syncFromStorage = useCallback(() => {
+    const storedTrips = readJson<PoolTrip[] | null>(STORAGE_KEYS.TRIPS, null);
+    if (storedTrips && storedTrips.length > 0) {
+      setTrips(storedTrips);
+    }
+    const storedBookings = readJson<PoolBooking[] | null>(
+      STORAGE_KEYS.BOOKINGS,
+      null
+    );
+    if (storedBookings) {
+      setBookings(storedBookings);
+    }
+    const storedPayments = readJson<PoolPayment[] | null>(
+      STORAGE_KEYS.PAYMENTS,
+      null
+    );
+    if (storedPayments && storedPayments.length > 0) {
+      setPoolPayments(storedPayments);
+    }
+  }, []);
+
+  // Sync across tabs via storage event and same-tab via custom planurride-sync event
   useEffect(() => {
     const activeProfileKey = activeAccountKey
       ? getProfileStorageKey(activeAccountKey)
@@ -465,9 +498,17 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const handleCustomSync = () => {
+      syncFromStorage();
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [activeAccountKey]);
+    window.addEventListener(SYNC_EVENT, handleCustomSync);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(SYNC_EVENT, handleCustomSync);
+    };
+  }, [activeAccountKey, syncFromStorage]);
 
   const setSelectedRole = useCallback((role: 'driver' | 'passenger') => {
     setSelectedRoleState(role);
@@ -591,6 +632,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
       writeJson(STORAGE_KEYS.TRIPS, next);
       return next;
     });
+    dispatchSyncEvent();
 
     return newTrip;
   }, []);
@@ -665,6 +707,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         writeJson(STORAGE_KEYS.BOOKINGS, next);
         return next;
       });
+      dispatchSyncEvent();
 
       return { booking: newBooking };
     },
@@ -696,6 +739,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         writeJson(STORAGE_KEYS.TRIPS, next);
         return next;
       });
+      dispatchSyncEvent();
     },
     [bookings]
   );
@@ -745,6 +789,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         writeJson(STORAGE_KEYS.TRIPS, next);
         return next;
       });
+      dispatchSyncEvent();
 
       return { ok: true };
     },
@@ -774,7 +819,8 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
       setBookings((prev) => {
         const next = prev.map((b) =>
           b.tripId === input.tripId &&
-          (b.status === 'BOOKED' || b.status === 'RIDE_STARTED')
+          b.status !== 'COMPLETED' &&
+          b.status !== 'CANCELLED'
             ? { ...b, status: 'COMPLETED' as const }
             : b
         );
@@ -787,21 +833,38 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         writeJson(STORAGE_KEYS.PAYMENTS, next);
         return next;
       });
+      dispatchSyncEvent();
 
       return newPayment;
     },
     []
   );
 
-  const completeOrClearTrip = useCallback((tripId: string) => {
-    setTrips((prev) => {
-      const next = prev.map((t) =>
-        t.id === tripId ? { ...t, status: 'COMPLETED' as const } : t
-      );
-      writeJson(STORAGE_KEYS.TRIPS, next);
-      return next;
-    });
-  }, []);
+  const completeOrClearTrip = useCallback(
+    (tripId: string, finalStatus: 'COMPLETED' | 'CANCELLED' = 'COMPLETED') => {
+      setTrips((prev) => {
+        const next = prev.map((t) =>
+          t.id === tripId ? { ...t, status: finalStatus } : t
+        );
+        writeJson(STORAGE_KEYS.TRIPS, next);
+        return next;
+      });
+
+      setBookings((prev) => {
+        const next = prev.map((b) =>
+          b.tripId === tripId &&
+          b.status !== 'COMPLETED' &&
+          b.status !== 'CANCELLED'
+            ? { ...b, status: finalStatus }
+            : b
+        );
+        writeJson(STORAGE_KEYS.BOOKINGS, next);
+        return next;
+      });
+      dispatchSyncEvent();
+    },
+    []
+  );
 
   return (
     <RidePoolContext.Provider
@@ -822,6 +885,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         trips,
         bookings,
         poolPayments,
+        syncFromStorage,
         publishTrip,
         bookSeat,
         cancelBooking,

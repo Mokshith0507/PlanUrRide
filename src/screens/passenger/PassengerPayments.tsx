@@ -15,22 +15,30 @@ export function PassengerPayments() {
   const [totalSpent, setTotalSpent] = useState(0);
 
   useEffect(() => {
-    if (!profile?.id) return;
-    const fetchPayments = async () => {
-      const { data, error } = await supabase
-        .from('payments')
-        .select('*')
-        .eq('passenger_id', profile.id)
-        .order('created_at', { ascending: false });
-
-      if (!error && data) {
-        setPayments(data as Payment[]);
-        const total = (data as Payment[])
-          .filter((p) => p.payment_status === 'COMPLETED')
-          .reduce((sum, p) => sum + p.amount, 0);
-        setTotalSpent(total);
-      }
+    if (!profile?.id) {
       setLoading(false);
+      return;
+    }
+    const fetchPayments = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('payments')
+          .select('*')
+          .eq('passenger_id', profile.id)
+          .order('created_at', { ascending: false });
+
+        if (!error && data) {
+          setPayments(data as Payment[]);
+          const total = (data as Payment[])
+            .filter((p) => p.payment_status === 'COMPLETED')
+            .reduce((sum, p) => sum + p.amount, 0);
+          setTotalSpent(total);
+        }
+      } catch {
+        // Ignore Supabase fetch errors in demo/offline mode
+      } finally {
+        setLoading(false);
+      }
     };
     fetchPayments();
   }, [profile?.id]);
@@ -59,19 +67,19 @@ export function PassengerPayments() {
               {payments.map((payment) => (
                 <Card key={payment.id} className="p-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-slate-900">{payment.payment_code}</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{payment.payment_code}</span>
                     <StatusBadge status={payment.payment_status} />
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
                         {payment.payment_method}
                       </span>
-                      <span className="text-xs text-slate-400">{formatDate(payment.created_at)}</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">{formatDate(payment.created_at)}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <IndianRupee size={14} className="text-emerald-500" />
-                      <span className="font-bold text-slate-900">{formatCurrency(payment.amount)}</span>
+                      <IndianRupee size={14} className="text-emerald-500 dark:text-emerald-400" />
+                      <span className="font-bold text-slate-900 dark:text-white">{formatCurrency(payment.amount)}</span>
                     </div>
                   </div>
                 </Card>

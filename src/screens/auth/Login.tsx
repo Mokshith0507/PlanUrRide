@@ -11,9 +11,12 @@ import {
   ShieldAlert,
   User,
   CheckCircle2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useRidePool } from '@/context/RidePoolContext';
+import { useTheme } from '@/context/ThemeContext';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -29,6 +32,7 @@ export function Login() {
     getSavedProfile,
     saveProfileForAccount,
   } = useRidePool();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<AuthTab>('email');
@@ -231,20 +235,34 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 transition-colors">
       <div className="w-full max-w-md">
         {/* Top bar */}
-        <div className="flex items-center justify-end mb-4">
+        <div className="flex items-center justify-end gap-2 mb-4">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            title={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
           {/* Interactive One-Time Verification Badge (Demo) */}
           {setupVerified ? (
             <button
               type="button"
               onClick={() => setSetupVerified(false)}
               title="One-time ID verified (click to toggle)"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
             >
-              <ShieldCheck size={14} className="text-emerald-600" />
-              <span className="text-xs font-semibold text-emerald-700">
+              <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 Verified ✓
               </span>
             </button>
@@ -253,10 +271,10 @@ export function Login() {
               type="button"
               onClick={() => setSetupVerified(true)}
               title="Click to verify ID for demo"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
             >
-              <ShieldAlert size={14} className="text-amber-600" />
-              <span className="text-xs font-semibold text-amber-700">
+              <ShieldAlert size={14} className="text-amber-600 dark:text-amber-400" />
+              <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                 Pending Verification
               </span>
             </button>
@@ -265,29 +283,29 @@ export function Login() {
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-900 text-white rounded-2xl mb-3 shadow-md">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl mb-3 shadow-md">
             <Car className="w-7 h-7" />
           </div>
 
-          <h1 className="text-2xl font-bold text-slate-900">PlanUrRide</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">PlanUrRide</h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Verified City Lifts &amp; Advance Outstation Seat Sharing
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
           {showProfileSetup ? (
             <form onSubmit={handleCompleteProfileSetup} className="space-y-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <CheckCircle2 size={20} />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     One-Time Profile Setup
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Used for verified pooling &amp; Women-Only Pool safety
                   </p>
                 </div>
@@ -308,7 +326,7 @@ export function Login() {
               />
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                   Gender
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -319,26 +337,26 @@ export function Login() {
                       onClick={() => setSetupGender(g)}
                       className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
                         setupGender === g
-                          ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
                       }`}
                     >
                       {g}
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
                   Enables Women-Only Pool filtering when Female is selected.
                 </p>
               </div>
 
               {/* Verification Status Toggle inside Setup */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                 <div>
-                  <p className="text-xs font-semibold text-slate-800">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     One-Time ID Verification
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Tap badge to toggle for demo
                   </p>
                 </div>
@@ -347,8 +365,8 @@ export function Login() {
                   onClick={() => setSetupVerified(!setupVerified)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
                     setupVerified
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      : 'bg-amber-50 border-amber-200 text-amber-700'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                      : 'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300'
                   }`}
                 >
                   {setupVerified ? (
@@ -368,7 +386,7 @@ export function Login() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
               >
                 Continue to PlanUrRide
               </Button>
@@ -379,7 +397,7 @@ export function Login() {
               <div
                 role="tablist"
                 aria-label="Login method"
-                className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 mb-5"
+                className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5"
               >
                 <button
                   type="button"
@@ -391,8 +409,8 @@ export function Login() {
                   }}
                   className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     activeTab === 'email'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
                   Email &amp; Password
@@ -407,8 +425,8 @@ export function Login() {
                   }}
                   className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     activeTab === 'otp'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
                   Mobile OTP
@@ -440,8 +458,8 @@ export function Login() {
                   />
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5">
-                      <p className="text-xs sm:text-sm text-red-600">{error}</p>
+                    <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5">
+                      <p className="text-xs sm:text-sm text-red-600 dark:text-red-300">{error}</p>
                     </div>
                   )}
 
@@ -449,7 +467,7 @@ export function Login() {
                     type="submit"
                     size="lg"
                     loading={loading}
-                    className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                    className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                   >
                     Sign In
                     <LogIn className="ml-2" size={18} />
@@ -469,8 +487,8 @@ export function Login() {
                   />
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5">
-                      <p className="text-xs sm:text-sm text-red-600">{error}</p>
+                    <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5">
+                      <p className="text-xs sm:text-sm text-red-600 dark:text-red-300">{error}</p>
                     </div>
                   )}
 
@@ -478,14 +496,14 @@ export function Login() {
                     type="submit"
                     size="lg"
                     loading={loading}
-                    className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                    className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                   >
                     Send OTP
                   </Button>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>OTP sent to +91 {phone}</span>
                     <button
                       type="button"
@@ -494,7 +512,7 @@ export function Login() {
                         setOtp('');
                         setError(null);
                       }}
-                      className="text-blue-600 font-semibold hover:underline"
+                      className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
                     >
                       Change
                     </button>
@@ -513,14 +531,14 @@ export function Login() {
                   />
 
                   {otpNote && (
-                    <div className="rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2 text-xs text-blue-700 font-medium">
+                    <div className="rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 px-3.5 py-2 text-xs text-blue-700 dark:text-blue-300 font-medium">
                       {otpNote}
                     </div>
                   )}
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5">
-                      <p className="text-xs sm:text-sm text-red-600">{error}</p>
+                    <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5">
+                      <p className="text-xs sm:text-sm text-red-600 dark:text-red-300">{error}</p>
                     </div>
                   )}
 
@@ -528,18 +546,18 @@ export function Login() {
                     type="submit"
                     size="lg"
                     loading={loading}
-                    className="w-full bg-slate-900 text-white hover:bg-slate-800"
+                    className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                   >
                     Verify &amp; Continue
                   </Button>
                 </form>
               )}
 
-              <p className="text-center text-xs sm:text-sm text-slate-500 mt-5">
+              <p className="text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-5">
                 Don&apos;t have an account?{' '}
                 <Link
                   to="/register"
-                  className="text-blue-600 font-semibold hover:underline"
+                  className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
                 >
                   Sign up
                 </Link>

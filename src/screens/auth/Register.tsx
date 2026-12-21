@@ -9,13 +9,17 @@ import {
   Sparkles,
   Eye,
   EyeOff,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
 export function Register() {
   const { signUp } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
@@ -92,34 +96,49 @@ export function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 transition-colors">
       <div className="w-full max-w-md">
+        <div className="flex items-center justify-end mb-4">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            title={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </div>
 
         {/* Header */}
         <div className="text-center mb-6">
 
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-900 text-white rounded-2xl mb-3 shadow-md">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl mb-3 shadow-md">
             <Car className="w-7 h-7" />
           </div>
 
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             PlanUrRide
           </h1>
 
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Verified City Lifts &amp; Advance Outstation Seat Sharing
           </p>
 
         </div>
 
         {/* Registration Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
 
-          <h2 className="text-lg font-bold text-slate-900 mb-1">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
             Create your account
           </h2>
 
-          <p className="text-sm text-slate-500 mb-5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
             Get started with PlanUrRide — switch between Passenger &amp; Driver anytime
           </p>
 
@@ -182,7 +201,7 @@ export function Register() {
                   onClick={() =>
                     setShowPassword((value) => !value)
                   }
-                  className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   aria-label={
                     showPassword
                       ? 'Hide password'
@@ -201,13 +220,13 @@ export function Register() {
               <button
                 type="button"
                 onClick={generatePassword}
-                className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
               >
                 <Sparkles size={15} />
                 Suggest a strong password
               </button>
 
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
                 We&apos;ll create an easy-to-copy password for you.
               </p>
 
@@ -234,7 +253,7 @@ export function Register() {
                 onClick={() =>
                   setShowConfirmPassword((value) => !value)
                 }
-                className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 aria-label={
                   showConfirmPassword
                     ? 'Hide confirm password'
@@ -252,8 +271,8 @@ export function Register() {
 
             {/* Error */}
             {error && (
-              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5">
-                <p className="text-xs sm:text-sm text-red-600">
+              <div className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5">
+                <p className="text-xs sm:text-sm text-red-600 dark:text-red-300">
                   {error}
                 </p>
               </div>
@@ -264,7 +283,7 @@ export function Register() {
               type="submit"
               size="lg"
               loading={loading}
-              className="w-full bg-slate-900 text-white hover:bg-slate-800 border-0"
+              className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 border-0"
             >
               Create Account
             </Button>
@@ -272,11 +291,11 @@ export function Register() {
           </form>
 
           {/* Sign In */}
-          <p className="text-center text-xs sm:text-sm text-slate-500 mt-5">
+          <p className="text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-5">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="text-blue-600 font-semibold hover:underline"
+              className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
             >
               Sign in
             </Link>
