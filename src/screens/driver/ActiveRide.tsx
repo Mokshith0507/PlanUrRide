@@ -56,7 +56,7 @@ export function ActiveRide() {
     setRide(currentRide);
 
     /*
-     * If the passenger is a registered Smart Ride user,
+     * If the passenger is a registered PlanUrRide user,
      * fetch their profile.
      *
      * For a passenger entered manually by the driver,

@@ -5,7 +5,7 @@ import {
   Lock,
   User,
   Phone,
-  Bike,
+  Car,
   Sparkles,
   Eye,
   EyeOff,
@@ -92,46 +92,43 @@ export function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-slate-900 dark:text-white flex items-center justify-center p-4 transition-colors">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
 
         {/* Header */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
 
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-black dark:bg-white rounded-2xl mb-4 shadow-lg">
-            <Bike className="w-9 h-9 text-white dark:text-black" />
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-900 text-white rounded-2xl mb-3 shadow-md">
+            <Car className="w-7 h-7" />
           </div>
 
-          <h1 className="text-2xl font-bold text-black dark:text-white">
-            Smart Ride
+          <h1 className="text-2xl font-bold text-slate-900">
+            PlanUrRide
           </h1>
 
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Roadside bike ride-sharing
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Verified City Lifts &amp; Advance Outstation Seat Sharing
           </p>
 
           {/* Driver */}
-          <div className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-full border bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/30">
-            <Bike
-              size={16}
-              className="text-blue-600 dark:text-blue-400"
-            />
+          <div className="inline-flex items-center gap-2 mt-3 px-3.5 py-1.5 rounded-full border bg-blue-50 border-blue-200 text-blue-700">
+            <Car size={14} />
 
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
-              Driver
+            <span className="text-xs font-semibold">
+              Driver Mode
             </span>
           </div>
 
         </div>
 
         {/* Registration Card */}
-        <div className="bg-slate-50 dark:bg-white/5 rounded-2xl shadow-sm border border-slate-200 dark:border-white/10 p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
 
-          <h2 className="text-lg font-bold text-black dark:text-white mb-1">
+          <h2 className="text-lg font-bold text-slate-900 mb-1">
             Create your account
           </h2>
 
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
+          <p className="text-sm text-slate-500 mb-5">
             Sign up as a driver to get started
           </p>
 
@@ -147,7 +144,6 @@ export function Register() {
               onChange={(e) => setFullName(e.target.value)}
               required
               autoComplete="name"
-              className="bg-white dark:bg-black text-black dark:text-white border-slate-300 dark:border-white/20"
             />
 
             {/* Email */}
@@ -160,7 +156,6 @@ export function Register() {
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="email"
-              className="bg-white dark:bg-black text-black dark:text-white border-slate-300 dark:border-white/20"
             />
 
             {/* Phone */}
@@ -174,7 +169,6 @@ export function Register() {
               required
               maxLength={10}
               autoComplete="tel"
-              className="bg-white dark:bg-black text-black dark:text-white border-slate-300 dark:border-white/20"
             />
 
             {/* Password */}
@@ -190,7 +184,6 @@ export function Register() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="new-password"
-                  className="bg-white dark:bg-black text-black dark:text-white border-slate-300 dark:border-white/20"
                 />
 
                 <button
@@ -198,7 +191,7 @@ export function Register() {
                   onClick={() =>
                     setShowPassword((value) => !value)
                   }
-                  className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600"
                   aria-label={
                     showPassword
                       ? 'Hide password'
@@ -217,14 +210,14 @@ export function Register() {
               <button
                 type="button"
                 onClick={generatePassword}
-                className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
               >
                 <Sparkles size={15} />
                 Suggest a strong password
               </button>
 
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                We'll create an easy-to-copy password for you.
+              <p className="text-xs text-slate-400 mt-1">
+                We&apos;ll create an easy-to-copy password for you.
               </p>
 
             </div>
@@ -243,7 +236,6 @@ export function Register() {
                 }
                 required
                 autoComplete="new-password"
-                className="bg-white dark:bg-black text-black dark:text-white border-slate-300 dark:border-white/20"
               />
 
               <button
@@ -251,7 +243,7 @@ export function Register() {
                 onClick={() =>
                   setShowConfirmPassword((value) => !value)
                 }
-                className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="absolute right-3 bottom-3 text-slate-400 hover:text-slate-600"
                 aria-label={
                   showConfirmPassword
                     ? 'Hide confirm password'
@@ -269,8 +261,8 @@ export function Register() {
 
             {/* Error */}
             {error && (
-              <div className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 px-4 py-3">
-                <p className="text-sm text-red-600 dark:text-red-400">
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5">
+                <p className="text-xs sm:text-sm text-red-600">
                   {error}
                 </p>
               </div>
@@ -281,16 +273,7 @@ export function Register() {
               type="submit"
               size="lg"
               loading={loading}
-              className="
-                w-full
-                bg-black
-                text-white
-                hover:bg-slate-800
-                dark:bg-white
-                dark:text-black
-                dark:hover:bg-slate-200
-                border-0
-              "
+              className="w-full bg-slate-900 text-white hover:bg-slate-800 border-0"
             >
               Create Driver Account
             </Button>
@@ -298,11 +281,11 @@ export function Register() {
           </form>
 
           {/* Sign In */}
-          <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-5">
+          <p className="text-center text-xs sm:text-sm text-slate-500 mt-5">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
+              className="text-blue-600 font-semibold hover:underline"
             >
               Sign in
             </Link>
