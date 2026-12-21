@@ -110,15 +110,6 @@ export function Register() {
             Verified City Lifts &amp; Advance Outstation Seat Sharing
           </p>
 
-          {/* Driver */}
-          <div className="inline-flex items-center gap-2 mt-3 px-3.5 py-1.5 rounded-full border bg-blue-50 border-blue-200 text-blue-700">
-            <Car size={14} />
-
-            <span className="text-xs font-semibold">
-              Driver Mode
-            </span>
-          </div>
-
         </div>
 
         {/* Registration Card */}
@@ -129,7 +120,7 @@ export function Register() {
           </h2>
 
           <p className="text-sm text-slate-500 mb-5">
-            Sign up as a driver to get started
+            Get started with PlanUrRide — switch between Passenger &amp; Driver anytime
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -275,7 +266,7 @@ export function Register() {
               loading={loading}
               className="w-full bg-slate-900 text-white hover:bg-slate-800 border-0"
             >
-              Create Driver Account
+              Create Account
             </Button>
 
           </form>

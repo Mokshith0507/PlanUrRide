@@ -10,7 +10,6 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { RidePoolProvider, useRidePool } from '@/context/RidePoolContext';
 import { Spinner } from '@/components/ui/Common';
 
-import { GetStarted } from '@/screens/auth/GetStarted';
 import { Login } from '@/screens/auth/Login';
 import { Register } from '@/screens/auth/Register';
 
@@ -82,7 +81,7 @@ function HomeRoute() {
     }
     return (
       <Navigate
-        to={selectedRole === 'passenger' ? '/passenger' : '/driver'}
+        to={selectedRole === 'driver' ? '/driver' : '/passenger'}
         replace
       />
     );
@@ -92,16 +91,16 @@ function HomeRoute() {
     return (
       <Navigate
         to={
-          (selectedRole || demoSession.role) === 'passenger'
-            ? '/passenger'
-            : '/driver'
+          (selectedRole || demoSession.role) === 'driver'
+            ? '/driver'
+            : '/passenger'
         }
         replace
       />
     );
   }
 
-  return <GetStarted />;
+  return <Login />;
 }
 
 function AuthRoute({
@@ -121,7 +120,7 @@ function AuthRoute({
     const targetRole = selectedRole || demoSession.role;
     return (
       <Navigate
-        to={targetRole === 'passenger' ? '/passenger' : '/driver'}
+        to={targetRole === 'driver' ? '/driver' : '/passenger'}
         replace
       />
     );

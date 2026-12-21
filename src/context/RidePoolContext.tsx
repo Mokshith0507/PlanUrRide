@@ -331,7 +331,7 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
       const stored =
         sessionStorage.getItem(STORAGE_KEYS.ROLE) ||
         localStorage.getItem(STORAGE_KEYS.ROLE);
-      return stored === 'passenger' ? 'passenger' : 'driver';
+      return stored === 'driver' ? 'driver' : 'passenger';
     }
   );
 

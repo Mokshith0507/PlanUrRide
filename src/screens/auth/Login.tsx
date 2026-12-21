@@ -4,14 +4,12 @@ import {
   Mail,
   Lock,
   Car,
-  Users,
   LogIn,
   Phone,
   KeyRound,
   ShieldCheck,
   ShieldAlert,
   User,
-  ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -27,7 +25,6 @@ export function Login() {
   const { signIn, profile } = useAuth();
   const {
     selectedRole,
-    setSelectedRole,
     setDemoSession,
     getSavedProfile,
     saveProfileForAccount,
@@ -59,7 +56,7 @@ export function Login() {
   const [loading, setLoading] = useState(false);
 
   const targetDashboard =
-    selectedRole === 'passenger' ? '/passenger' : '/driver';
+    selectedRole === 'driver' ? '/driver' : '/passenger';
 
   const openProfileSetupForAccount = (params: {
     accountKey: string;
@@ -236,17 +233,8 @@ export function Login() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* Top back bar */}
-        <div className="flex items-center justify-between mb-4">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-          >
-            <ArrowLeft size={15} />
-            Change role
-          </button>
-
+        {/* Top bar */}
+        <div className="flex items-center justify-end mb-4">
           {/* Interactive One-Time Verification Badge (Demo) */}
           {setupVerified ? (
             <button
@@ -285,31 +273,6 @@ export function Login() {
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Verified City Lifts &amp; Advance Outstation Seat Sharing
           </p>
-
-          {/* Role Pill */}
-          <div className="mt-3 inline-flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedRole(selectedRole === 'driver' ? 'passenger' : 'driver')
-              }
-              title="Click to switch role"
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
-                selectedRole === 'driver'
-                  ? 'bg-blue-50 border-blue-200 text-blue-700'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-              }`}
-            >
-              {selectedRole === 'driver' ? (
-                <Car size={14} />
-              ) : (
-                <Users size={14} />
-              )}
-              <span>
-                {selectedRole === 'driver' ? 'Driver Mode' : 'Passenger Mode'}
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* Card */}
@@ -407,10 +370,7 @@ export function Login() {
                 size="lg"
                 className="w-full bg-slate-900 text-white hover:bg-slate-800"
               >
-                Continue to{' '}
-                {selectedRole === 'driver'
-                  ? 'Driver Dashboard'
-                  : 'Passenger Dashboard'}
+                Continue to PlanUrRide
               </Button>
             </form>
           ) : (
