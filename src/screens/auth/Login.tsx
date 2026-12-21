@@ -29,12 +29,8 @@ export function Login() {
     selectedRole,
     setSelectedRole,
     setDemoSession,
-    userName,
-    setUserName,
-    userGender,
-    setUserGender,
-    isVerified,
-    setIsVerified,
+    getSavedProfile,
+    saveProfileForAccount,
   } = useRidePool();
   const navigate = useNavigate();
 
@@ -50,12 +46,14 @@ export function Login() {
   const [otp, setOtp] = useState('');
   const [otpNote, setOtpNote] = useState<string | null>(null);
 
-  // One-time Profile Setup step
+  // One-time Profile Setup step (scoped to the newly logged-in account)
   const [showProfileSetup, setShowProfileSetup] = useState(false);
-  const [setupName, setSetupName] = useState(
-    () => userName || profile?.full_name || ''
-  );
-  const [setupGender, setSetupGender] = useState<UserGender>(userGender);
+  const [setupAccountKey, setSetupAccountKey] = useState('');
+  const [setupEmail, setSetupEmail] = useState<string | undefined>(undefined);
+  const [setupPhone, setSetupPhone] = useState<string | undefined>(undefined);
+  const [setupName, setSetupName] = useState('');
+  const [setupGender, setSetupGender] = useState<UserGender>('Female');
+  const [setupVerified, setSetupVerified] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,12 +61,34 @@ export function Login() {
   const targetDashboard =
     selectedRole === 'passenger' ? '/passenger' : '/driver';
 
+  const openProfileSetupForAccount = (params: {
+    accountKey: string;
+    email?: string;
+    phone?: string;
+    fallbackName?: string;
+  }) => {
+    const saved = getSavedProfile(params.accountKey);
+    const emailPrefix = params.email ? params.email.split('@')[0].trim() : '';
+
+    setSetupAccountKey(params.accountKey);
+    setSetupEmail(params.email);
+    setSetupPhone(params.phone);
+    setSetupName(saved?.fullName || params.fallbackName || emailPrefix || '');
+    setSetupGender(saved?.gender ?? 'Female');
+    setSetupVerified(saved?.verified ?? false);
+    setShowProfileSetup(true);
+  };
+
   const handleEmailSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
-    const { error: signInError } = await signIn(identifier, password);
+    const {
+      error: signInError,
+      user: signedInUser,
+      profile: signedInProfile,
+    } = await signIn(identifier, password);
     setLoading(false);
 
     if (signInError) {
@@ -76,9 +96,26 @@ export function Login() {
       return;
     }
 
-    // Move to lightweight one-time profile setup (or prefill from Supabase/localStorage)
-    setSetupName((prev) => prev || profile?.full_name || '');
-    setShowProfileSetup(true);
+    const emailValue =
+      signedInProfile?.email ||
+      signedInUser?.email ||
+      (identifier.includes('@') ? identifier.trim() : undefined);
+    const accountKey =
+      signedInUser?.id ||
+      signedInProfile?.id ||
+      emailValue ||
+      identifier.trim();
+    const metaName =
+      typeof signedInUser?.user_metadata?.full_name === 'string'
+        ? signedInUser.user_metadata.full_name
+        : '';
+
+    openProfileSetupForAccount({
+      accountKey,
+      email: emailValue,
+      phone: signedInProfile?.phone || undefined,
+      fallbackName: signedInProfile?.full_name || metaName || '',
+    });
   };
 
   const handleSendOtp = async (e: FormEvent) => {
@@ -121,26 +158,40 @@ export function Login() {
     }
 
     setLoading(true);
+    const cleanedPhone = phone.replace(/\D/g, '');
     if (cleanedOtp === '1234') {
       setLoading(false);
-      setShowProfileSetup(true);
+      openProfileSetupForAccount({
+        accountKey: `phone:${cleanedPhone}`,
+        phone: cleanedPhone,
+      });
       return;
     }
 
     try {
-      const cleanedPhone = phone.replace(/\D/g, '');
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        phone: `+91${cleanedPhone}`,
-        token: cleanedOtp,
-        type: 'sms',
-      });
+      const { data: verifyData, error: verifyError } =
+        await supabase.auth.verifyOtp({
+          phone: `+91${cleanedPhone}`,
+          token: cleanedOtp,
+          type: 'sms',
+        });
       if (verifyError) {
         setError('Invalid OTP. Enter 1234 for the software demo.');
         setLoading(false);
         return;
       }
       setLoading(false);
-      setShowProfileSetup(true);
+      const verifiedUser = verifyData.user;
+      const metaName =
+        typeof verifiedUser?.user_metadata?.full_name === 'string'
+          ? verifiedUser.user_metadata.full_name
+          : '';
+      openProfileSetupForAccount({
+        accountKey: verifiedUser?.id || `phone:${cleanedPhone}`,
+        email: verifiedUser?.email || undefined,
+        phone: cleanedPhone,
+        fallbackName: metaName,
+      });
     } catch {
       setError('Invalid OTP. Enter 1234 for the software demo.');
       setLoading(false);
@@ -151,22 +202,32 @@ export function Login() {
     e.preventDefault();
     setError(null);
 
+    const accountKey =
+      setupAccountKey ||
+      profile?.id ||
+      (setupPhone ? `phone:${setupPhone.replace(/\D/g, '')}` : '') ||
+      setupEmail ||
+      `demo-${Date.now()}`;
+    const emailPrefix = setupEmail ? setupEmail.split('@')[0].trim() : '';
     const finalName =
       setupName.trim() ||
-      profile?.full_name ||
+      emailPrefix ||
       (selectedRole === 'driver' ? 'Demo Driver' : 'Demo Passenger');
 
-    setUserName(finalName);
-    setUserGender(setupGender);
+    saveProfileForAccount(accountKey, {
+      fullName: finalName,
+      gender: setupGender,
+      verified: setupVerified,
+    });
 
     setDemoSession({
-      id: profile?.id || `demo-${Date.now()}`,
+      id: accountKey,
       fullName: finalName,
-      phone: phone.trim() || profile?.phone || undefined,
-      email: identifier.includes('@') ? identifier.trim() : profile?.email,
+      phone: setupPhone || undefined,
+      email: setupEmail,
       role: selectedRole,
       gender: setupGender,
-      verified: isVerified,
+      verified: setupVerified,
     });
 
     navigate(targetDashboard);
@@ -187,10 +248,10 @@ export function Login() {
           </button>
 
           {/* Interactive One-Time Verification Badge (Demo) */}
-          {isVerified ? (
+          {setupVerified ? (
             <button
               type="button"
-              onClick={() => setIsVerified(false)}
+              onClick={() => setSetupVerified(false)}
               title="One-time ID verified (click to toggle)"
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
             >
@@ -202,7 +263,7 @@ export function Login() {
           ) : (
             <button
               type="button"
-              onClick={() => setIsVerified(true)}
+              onClick={() => setSetupVerified(true)}
               title="Click to verify ID for demo"
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
             >
@@ -320,14 +381,14 @@ export function Login() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsVerified(!isVerified)}
+                  onClick={() => setSetupVerified(!setupVerified)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
-                    isVerified
+                    setupVerified
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                       : 'bg-amber-50 border-amber-200 text-amber-700'
                   }`}
                 >
-                  {isVerified ? (
+                  {setupVerified ? (
                     <>
                       <ShieldCheck size={14} />
                       Verified ✓

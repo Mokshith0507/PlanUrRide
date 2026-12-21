@@ -3,9 +3,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { getOffsetDateString, formatReadableDate } from '@/lib/utils';
 import type {
   DemoSession,
@@ -20,13 +22,52 @@ import type {
 const STORAGE_KEYS = {
   ROLE: 'ridesync_selected_role_v1',
   DEMO_SESSION: 'ridesync_demo_session_v1',
-  GENDER: 'ridesync_user_gender_v1',
-  NAME: 'ridesync_user_name_v1',
-  VERIFIED: 'ridesync_user_verified_v1',
+  LEGACY_GENDER: 'ridesync_user_gender_v1',
+  LEGACY_NAME: 'ridesync_user_name_v1',
+  LEGACY_VERIFIED: 'ridesync_user_verified_v1',
   TRIPS: 'ridesync_pool_trips_v3',
   BOOKINGS: 'ridesync_pool_bookings_v3',
   PAYMENTS: 'ridesync_pool_payments_v1',
 } as const;
+
+export interface UserProfilePrefs {
+  fullName: string;
+  gender: UserGender;
+  verified: boolean;
+}
+
+function getProfileStorageKey(accountKey: string): string {
+  return `planurride_profile_${accountKey.trim().toLowerCase()}`;
+}
+
+function isValidGender(value: unknown): value is UserGender {
+  return value === 'Female' || value === 'Male' || value === 'Other';
+}
+
+function readScopedProfile(accountKey: string): UserProfilePrefs | null {
+  if (!accountKey.trim()) return null;
+  const parsed = readJson<Partial<UserProfilePrefs> | null>(
+    getProfileStorageKey(accountKey),
+    null
+  );
+  if (!parsed || typeof parsed !== 'object') return null;
+  return {
+    fullName: typeof parsed.fullName === 'string' ? parsed.fullName : '',
+    gender: isValidGender(parsed.gender) ? parsed.gender : 'Female',
+    verified: Boolean(parsed.verified),
+  };
+}
+
+function writeScopedProfile(accountKey: string, prefs: UserProfilePrefs): void {
+  if (!accountKey.trim()) return;
+  writeJson(getProfileStorageKey(accountKey), prefs);
+}
+
+function clearLegacyProfileKeys(): void {
+  localStorage.removeItem(STORAGE_KEYS.LEGACY_NAME);
+  localStorage.removeItem(STORAGE_KEYS.LEGACY_GENDER);
+  localStorage.removeItem(STORAGE_KEYS.LEGACY_VERIFIED);
+}
 
 function buildSeededPayments(): PoolPayment[] {
   return [
@@ -252,6 +293,8 @@ interface RidePoolContextValue {
   demoSession: DemoSession | null;
   setDemoSession: (session: DemoSession | null) => void;
   clearDemoSession: () => void;
+  getSavedProfile: (accountKey: string) => UserProfilePrefs | null;
+  saveProfileForAccount: (accountKey: string, prefs: UserProfilePrefs) => void;
   userName: string;
   setUserName: (name: string) => void;
   userGender: UserGender;
@@ -281,6 +324,8 @@ interface RidePoolContextValue {
 const RidePoolContext = createContext<RidePoolContextValue | undefined>(undefined);
 
 export function RidePoolProvider({ children }: { children: ReactNode }) {
+  const { session, profile } = useAuth();
+
   const [selectedRole, setSelectedRoleState] = useState<'driver' | 'passenger'>(
     () => {
       const stored =
@@ -294,23 +339,80 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
     readJson<DemoSession | null>(STORAGE_KEYS.DEMO_SESSION, null)
   );
 
-  const [userName, setUserNameState] = useState<string>(() => {
-    const stored = localStorage.getItem(STORAGE_KEYS.NAME);
-    return stored || '';
-  });
-
-  const [userGender, setUserGenderState] = useState<UserGender>(() => {
-    const stored = localStorage.getItem(STORAGE_KEYS.GENDER);
-    if (stored === 'Female' || stored === 'Male' || stored === 'Other') {
-      return stored;
+  const activeAccountKey = useMemo(() => {
+    const authUser = session?.user;
+    if (authUser?.id || authUser?.email) {
+      return authUser.id || authUser.email || null;
     }
-    return 'Female';
-  });
+    if (demoSession?.id || demoSession?.email) {
+      return demoSession.id || demoSession.email || null;
+    }
+    if (demoSession?.phone) {
+      const cleaned = demoSession.phone.replace(/\D/g, '');
+      return cleaned ? `phone:${cleaned}` : null;
+    }
+    return null;
+  }, [session?.user, demoSession?.id, demoSession?.email, demoSession?.phone]);
 
-  const [isVerified, setIsVerifiedState] = useState<boolean>(() => {
-    const stored = localStorage.getItem(STORAGE_KEYS.VERIFIED);
-    return stored === 'true';
-  });
+  const [userName, setUserNameState] = useState<string>('');
+  const [userGender, setUserGenderState] = useState<UserGender>('Female');
+  const [isVerified, setIsVerifiedState] = useState<boolean>(false);
+
+  // Reload profile scoped to the active authenticated/demo user; clear on logout
+  useEffect(() => {
+    if (!activeAccountKey) {
+      setUserNameState('');
+      setUserGenderState('Female');
+      setIsVerifiedState(false);
+      return;
+    }
+
+    const saved = readScopedProfile(activeAccountKey);
+    if (saved) {
+      setUserNameState(saved.fullName);
+      setUserGenderState(saved.gender);
+      setIsVerifiedState(saved.verified);
+      return;
+    }
+
+    // No saved profile for this user yet — fall back to THIS user's own metadata only
+    const metaFullName =
+      typeof session?.user?.user_metadata?.full_name === 'string'
+        ? session.user.user_metadata.full_name
+        : '';
+    const emailFallback = (
+      profile?.email ||
+      session?.user?.email ||
+      demoSession?.email ||
+      ''
+    )
+      .split('@')[0]
+      .trim();
+    const fallbackName =
+      profile?.full_name ||
+      metaFullName ||
+      demoSession?.fullName ||
+      emailFallback ||
+      '';
+
+    setUserNameState(fallbackName);
+    setUserGenderState(
+      demoSession?.gender && isValidGender(demoSession.gender)
+        ? demoSession.gender
+        : 'Female'
+    );
+    setIsVerifiedState(Boolean(demoSession?.verified));
+  }, [
+    activeAccountKey,
+    profile?.full_name,
+    profile?.email,
+    session?.user?.email,
+    session?.user?.user_metadata,
+    demoSession?.fullName,
+    demoSession?.email,
+    demoSession?.gender,
+    demoSession?.verified,
+  ]);
 
   const [trips, setTrips] = useState<PoolTrip[]>(() => {
     const stored = readJson<PoolTrip[] | null>(STORAGE_KEYS.TRIPS, null);
@@ -334,6 +436,10 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
 
   // Sync across tabs via storage event
   useEffect(() => {
+    const activeProfileKey = activeAccountKey
+      ? getProfileStorageKey(activeAccountKey)
+      : null;
+
     const handleStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEYS.TRIPS && e.newValue) {
         setTrips(JSON.parse(e.newValue) as PoolTrip[]);
@@ -341,18 +447,17 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         setBookings(JSON.parse(e.newValue) as PoolBooking[]);
       } else if (e.key === STORAGE_KEYS.PAYMENTS && e.newValue) {
         setPoolPayments(JSON.parse(e.newValue) as PoolPayment[]);
-      } else if (e.key === STORAGE_KEYS.GENDER && e.newValue) {
-        if (
-          e.newValue === 'Female' ||
-          e.newValue === 'Male' ||
-          e.newValue === 'Other'
-        ) {
-          setUserGenderState(e.newValue);
+      } else if (activeProfileKey && e.key === activeProfileKey && e.newValue) {
+        const parsed = JSON.parse(e.newValue) as Partial<UserProfilePrefs>;
+        if (typeof parsed.fullName === 'string') {
+          setUserNameState(parsed.fullName);
         }
-      } else if (e.key === STORAGE_KEYS.VERIFIED && e.newValue !== null) {
-        setIsVerifiedState(e.newValue === 'true');
-      } else if (e.key === STORAGE_KEYS.NAME && e.newValue !== null) {
-        setUserNameState(e.newValue);
+        if (isValidGender(parsed.gender)) {
+          setUserGenderState(parsed.gender);
+        }
+        if (typeof parsed.verified === 'boolean') {
+          setIsVerifiedState(parsed.verified);
+        }
       } else if (e.key === STORAGE_KEYS.ROLE && e.newValue) {
         setSelectedRoleState(
           e.newValue === 'passenger' ? 'passenger' : 'driver'
@@ -362,13 +467,31 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  }, [activeAccountKey]);
 
   const setSelectedRole = useCallback((role: 'driver' | 'passenger') => {
     setSelectedRoleState(role);
     sessionStorage.setItem(STORAGE_KEYS.ROLE, role);
     localStorage.setItem(STORAGE_KEYS.ROLE, role);
   }, []);
+
+  const getSavedProfile = useCallback(
+    (accountKey: string): UserProfilePrefs | null =>
+      readScopedProfile(accountKey),
+    []
+  );
+
+  const saveProfileForAccount = useCallback(
+    (accountKey: string, prefs: UserProfilePrefs) => {
+      writeScopedProfile(accountKey, prefs);
+      if (!activeAccountKey || activeAccountKey === accountKey) {
+        setUserNameState(prefs.fullName);
+        setUserGenderState(prefs.gender);
+        setIsVerifiedState(prefs.verified);
+      }
+    },
+    [activeAccountKey]
+  );
 
   const setDemoSession = useCallback((session: DemoSession | null) => {
     setDemoSessionState(session);
@@ -382,34 +505,61 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
   const clearDemoSession = useCallback(() => {
     setDemoSessionState(null);
     localStorage.removeItem(STORAGE_KEYS.DEMO_SESSION);
+    clearLegacyProfileKeys();
+    setUserNameState('');
+    setUserGenderState('Female');
+    setIsVerifiedState(false);
   }, []);
 
-  const setUserName = useCallback((name: string) => {
-    setUserNameState(name);
-    localStorage.setItem(STORAGE_KEYS.NAME, name);
-  }, []);
+  const persistCurrentProfile = useCallback(
+    (patch: Partial<UserProfilePrefs>) => {
+      if (!activeAccountKey) return;
+      const existing = readScopedProfile(activeAccountKey);
+      const next: UserProfilePrefs = {
+        fullName: patch.fullName ?? existing?.fullName ?? userName,
+        gender: patch.gender ?? existing?.gender ?? userGender,
+        verified: patch.verified ?? existing?.verified ?? isVerified,
+      };
+      writeScopedProfile(activeAccountKey, next);
+    },
+    [activeAccountKey, userName, userGender, isVerified]
+  );
 
-  const setUserGender = useCallback((gender: UserGender) => {
-    setUserGenderState(gender);
-    localStorage.setItem(STORAGE_KEYS.GENDER, gender);
-    setDemoSessionState((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, gender };
-      writeJson(STORAGE_KEYS.DEMO_SESSION, updated);
-      return updated;
-    });
-  }, []);
+  const setUserName = useCallback(
+    (name: string) => {
+      setUserNameState(name);
+      persistCurrentProfile({ fullName: name });
+    },
+    [persistCurrentProfile]
+  );
 
-  const setIsVerified = useCallback((verified: boolean) => {
-    setIsVerifiedState(verified);
-    localStorage.setItem(STORAGE_KEYS.VERIFIED, String(verified));
-    setDemoSessionState((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, verified };
-      writeJson(STORAGE_KEYS.DEMO_SESSION, updated);
-      return updated;
-    });
-  }, []);
+  const setUserGender = useCallback(
+    (gender: UserGender) => {
+      setUserGenderState(gender);
+      persistCurrentProfile({ gender });
+      setDemoSessionState((prev) => {
+        if (!prev) return prev;
+        const updated = { ...prev, gender };
+        writeJson(STORAGE_KEYS.DEMO_SESSION, updated);
+        return updated;
+      });
+    },
+    [persistCurrentProfile]
+  );
+
+  const setIsVerified = useCallback(
+    (verified: boolean) => {
+      setIsVerifiedState(verified);
+      persistCurrentProfile({ verified });
+      setDemoSessionState((prev) => {
+        if (!prev) return prev;
+        const updated = { ...prev, verified };
+        writeJson(STORAGE_KEYS.DEMO_SESSION, updated);
+        return updated;
+      });
+    },
+    [persistCurrentProfile]
+  );
 
   const publishTrip = useCallback((input: PublishTripInput): PoolTrip => {
     const newTrip: PoolTrip = {
@@ -661,6 +811,8 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         demoSession,
         setDemoSession,
         clearDemoSession,
+        getSavedProfile,
+        saveProfileForAccount,
         userName,
         setUserName,
         userGender,

@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  type ReactNode,
-} from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { useRef, createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types';
 
@@ -23,7 +16,7 @@ interface AuthContextValue {
   signIn: (
     identifier: string,
     password: string
-  ) => Promise<{ error: string | null }>;
+  ) => Promise<{ error: string | null; user?: User | null; profile?: Profile | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -34,8 +27,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const currentUserIdRef = useRef<string | null>(null);
 
-  const fetchProfile = useCallback(async (userId: string) => {
+  const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -44,19 +38,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (error) {
       console.error('Error fetching profile:', error.message);
-      return;
+      setProfile(null);
+      return null;
     }
 
-    setProfile(data as Profile | null);
+    const fetched = (data as Profile | null) ?? null;
+    // Only apply if this is still the active authenticated user
+    if (currentUserIdRef.current === userId) {
+      setProfile(fetched);
+    }
+    return fetched;
   }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      currentUserIdRef.current = session?.user?.id ?? null;
       setSession(session);
 
       if (session?.user) {
         fetchProfile(session.user.id).finally(() => setLoading(false));
       } else {
+        setProfile(null);
         setLoading(false);
       }
     });
@@ -64,9 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         (async () => {
+          const nextUserId = session?.user?.id ?? null;
+          const userChanged = currentUserIdRef.current !== nextUserId;
+          currentUserIdRef.current = nextUserId;
           setSession(session);
 
           if (session?.user) {
+            if (userChanged) {
+              setProfile(null);
+            }
             await fetchProfile(session.user.id);
           } else {
             setProfile(null);
@@ -163,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email = profile.email;
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
@@ -172,15 +180,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: error.message };
       }
 
-      return { error: null };
+      const signedInUser = signInData.user ?? null;
+      let signedInProfile: Profile | null = null;
+      if (signedInUser) {
+        if (currentUserIdRef.current !== signedInUser.id) {
+          setProfile(null);
+        }
+        currentUserIdRef.current = signedInUser.id;
+        setSession(signInData.session ?? null);
+        signedInProfile = await fetchProfile(signedInUser.id);
+      }
+
+      return { error: null, user: signedInUser, profile: signedInProfile };
     },
-    []
+    [fetchProfile]
   );
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    currentUserIdRef.current = null;
     setProfile(null);
     setSession(null);
+    await supabase.auth.signOut();
   }, []);
 
   const refreshProfile = useCallback(async () => {
