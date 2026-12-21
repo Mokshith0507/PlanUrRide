@@ -11,6 +11,8 @@ import type {
   DemoSession,
   PoolBooking,
   PoolMode,
+  PoolPayment,
+  PoolPaymentMethod,
   PoolTrip,
   UserGender,
 } from '@/types';
@@ -23,7 +25,31 @@ const STORAGE_KEYS = {
   VERIFIED: 'ridesync_user_verified_v1',
   TRIPS: 'ridesync_pool_trips_v3',
   BOOKINGS: 'ridesync_pool_bookings_v3',
+  PAYMENTS: 'ridesync_pool_payments_v1',
 } as const;
+
+function buildSeededPayments(): PoolPayment[] {
+  return [
+    {
+      id: 'seed-pay-1',
+      date: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
+      passengerName: 'Ananya Reddy',
+      route: 'Suchitra → Kandlakoya',
+      mode: 'city_lift',
+      amount: 55,
+      paymentMethod: 'UPI',
+    },
+    {
+      id: 'seed-pay-2',
+      date: new Date(Date.now() - 1000 * 60 * 60 * 26).toISOString(),
+      passengerName: 'Priya Sharma',
+      route: 'Metpally → Hyderabad',
+      mode: 'outstation',
+      amount: 350,
+      paymentMethod: 'Cash',
+    },
+  ];
+}
 
 function buildSeededTrips(): PoolTrip[] {
   const tomorrow = getOffsetDateString(1);
@@ -205,6 +231,21 @@ interface PublishTripInput {
   womenOnly: boolean;
 }
 
+interface CompleteRidePaymentInput {
+  tripId: string;
+  passengerName: string;
+  route: string;
+  mode: PoolMode;
+  amount: number;
+  paymentMethod: PoolPaymentMethod;
+}
+
+interface PickupCoords {
+  lat: number;
+  lng: number;
+  accuracy: number;
+}
+
 interface RidePoolContextValue {
   selectedRole: 'driver' | 'passenger';
   setSelectedRole: (role: 'driver' | 'passenger') => void;
@@ -219,17 +260,21 @@ interface RidePoolContextValue {
   setIsVerified: (verified: boolean) => void;
   trips: PoolTrip[];
   bookings: PoolBooking[];
+  poolPayments: PoolPayment[];
   publishTrip: (input: PublishTripInput) => PoolTrip;
   bookSeat: (
     tripId: string,
     passengerName: string,
-    passengerGender: UserGender
+    passengerGender: UserGender,
+    pickupLocation?: string,
+    pickupCoords?: PickupCoords
   ) => { booking?: PoolBooking; error?: string };
   cancelBooking: (bookingId: string) => void;
   verifyRideOtp: (
     tripId: string,
     enteredOtp: string
   ) => { ok: boolean; error?: string };
+  completeRideWithPayment: (input: CompleteRidePaymentInput) => PoolPayment;
   completeOrClearTrip: (tripId: string) => void;
 }
 
@@ -279,6 +324,14 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
     readJson<PoolBooking[]>(STORAGE_KEYS.BOOKINGS, [])
   );
 
+  const [poolPayments, setPoolPayments] = useState<PoolPayment[]>(() => {
+    const stored = readJson<PoolPayment[] | null>(STORAGE_KEYS.PAYMENTS, null);
+    if (stored && stored.length > 0) return stored;
+    const seeded = buildSeededPayments();
+    writeJson(STORAGE_KEYS.PAYMENTS, seeded);
+    return seeded;
+  });
+
   // Sync across tabs via storage event
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
@@ -286,6 +339,8 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         setTrips(JSON.parse(e.newValue) as PoolTrip[]);
       } else if (e.key === STORAGE_KEYS.BOOKINGS && e.newValue) {
         setBookings(JSON.parse(e.newValue) as PoolBooking[]);
+      } else if (e.key === STORAGE_KEYS.PAYMENTS && e.newValue) {
+        setPoolPayments(JSON.parse(e.newValue) as PoolPayment[]);
       } else if (e.key === STORAGE_KEYS.GENDER && e.newValue) {
         if (
           e.newValue === 'Female' ||
@@ -394,7 +449,9 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
     (
       tripId: string,
       passengerName: string,
-      passengerGender: UserGender
+      passengerGender: UserGender,
+      pickupLocation?: string,
+      pickupCoords?: PickupCoords
     ): { booking?: PoolBooking; error?: string } => {
       const target = trips.find((t) => t.id === tripId);
       if (!target) {
@@ -411,12 +468,24 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
 
       const otp = String(Math.floor(1000 + Math.random() * 9000));
       const routeLabel = `${target.from} → ${target.to}`;
+      const trimmedPickup = pickupLocation?.trim();
+      const cleanedPickup = pickupCoords
+        ? trimmedPickup || undefined
+        : trimmedPickup || target.from;
 
       const newBooking: PoolBooking = {
         id: `booking-${Date.now()}`,
         tripId: target.id,
         passengerName,
         passengerGender,
+        pickupLocation: cleanedPickup,
+        ...(pickupCoords
+          ? {
+              pickupLat: pickupCoords.lat,
+              pickupLng: pickupCoords.lng,
+              pickupAccuracy: Math.round(pickupCoords.accuracy),
+            }
+          : {}),
         otp,
         status: 'BOOKED',
         driverName: target.driverName,
@@ -532,6 +601,48 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
     [bookings]
   );
 
+  const completeRideWithPayment = useCallback(
+    (input: CompleteRidePaymentInput): PoolPayment => {
+      const newPayment: PoolPayment = {
+        id: `pay-${Date.now()}`,
+        date: new Date().toISOString(),
+        passengerName: input.passengerName,
+        route: input.route,
+        mode: input.mode,
+        amount: input.amount,
+        paymentMethod: input.paymentMethod,
+      };
+
+      setTrips((prev) => {
+        const next = prev.map((t) =>
+          t.id === input.tripId ? { ...t, status: 'COMPLETED' as const } : t
+        );
+        writeJson(STORAGE_KEYS.TRIPS, next);
+        return next;
+      });
+
+      setBookings((prev) => {
+        const next = prev.map((b) =>
+          b.tripId === input.tripId &&
+          (b.status === 'BOOKED' || b.status === 'RIDE_STARTED')
+            ? { ...b, status: 'COMPLETED' as const }
+            : b
+        );
+        writeJson(STORAGE_KEYS.BOOKINGS, next);
+        return next;
+      });
+
+      setPoolPayments((prev) => {
+        const next = [newPayment, ...prev];
+        writeJson(STORAGE_KEYS.PAYMENTS, next);
+        return next;
+      });
+
+      return newPayment;
+    },
+    []
+  );
+
   const completeOrClearTrip = useCallback((tripId: string) => {
     setTrips((prev) => {
       const next = prev.map((t) =>
@@ -558,10 +669,12 @@ export function RidePoolProvider({ children }: { children: ReactNode }) {
         setIsVerified,
         trips,
         bookings,
+        poolPayments,
         publishTrip,
         bookSeat,
         cancelBooking,
         verifyRideOtp,
+        completeRideWithPayment,
         completeOrClearTrip,
       }}
     >

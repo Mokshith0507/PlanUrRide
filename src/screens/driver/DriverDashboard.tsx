@@ -10,11 +10,16 @@ import {
   ShieldAlert,
   TrendingUp,
   MapPin,
+  LocateFixed,
+  Navigation,
+  ExternalLink,
   CheckCircle2,
   AlertCircle,
   Shield,
   Users,
   KeyRound,
+  Smartphone,
+  Banknote,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -25,7 +30,12 @@ import { AppLayout } from '@/components/AppLayout';
 import { Card } from '@/components/ui/Card';
 import { StatusBadge, Spinner } from '@/components/ui/Common';
 import { getOffsetDateString, formatCurrency } from '@/lib/utils';
-import type { PoolMode, Ride, UserGender } from '@/types';
+import type {
+  PoolMode,
+  PoolPaymentMethod,
+  Ride,
+  UserGender,
+} from '@/types';
 
 interface FeedbackState {
   type: 'success' | 'error';
@@ -45,8 +55,10 @@ export function DriverDashboard() {
     setIsVerified,
     trips,
     bookings,
+    poolPayments,
     publishTrip,
     verifyRideOtp,
+    completeRideWithPayment,
     completeOrClearTrip,
   } = useRidePool();
   const navigate = useNavigate();
@@ -75,11 +87,14 @@ export function DriverDashboard() {
   const [womenOnlyPool, setWomenOnlyPool] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
-  // Active posted pool trip & OTP modal
+  // Active posted pool trip, OTP modal & Payment modal
   const [activePoolTripId, setActivePoolTripId] = useState<string | null>(null);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [rideOtpInput, setRideOtpInput] = useState('');
   const [otpError, setOtpError] = useState<string | null>(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] =
+    useState<PoolPaymentMethod>('UPI');
   const [activeTripsNotice, setActiveTripsNotice] = useState<string | null>(null);
   const [highlightActiveTrip, setHighlightActiveTrip] = useState(false);
   const activeTripCardRef = useRef<HTMLDivElement | null>(null);
@@ -113,9 +128,40 @@ export function DriverDashboard() {
   const activeTripBookings = useMemo(() => {
     if (!activePoolTrip) return [];
     return bookings.filter(
-      (b) => b.tripId === activePoolTrip.id && b.status !== 'CANCELLED'
+      (b) =>
+        b.tripId === activePoolTrip.id &&
+        b.status !== 'CANCELLED' &&
+        b.status !== 'COMPLETED'
     );
   }, [bookings, activePoolTrip]);
+
+  const totalPoolEarnings = useMemo(
+    () => poolPayments.reduce((sum, p) => sum + p.amount, 0),
+    [poolPayments]
+  );
+
+  const displayedTotalRides = (driver?.total_rides ?? 0) + poolPayments.length;
+  const displayedTotalEarnings =
+    (driver?.total_earnings ?? 0) + totalPoolEarnings;
+
+  const paymentSummary = useMemo(() => {
+    if (!activePoolTrip) {
+      return { passengerName: 'Passenger', route: '', amount: 0 };
+    }
+    const route = `${activePoolTrip.from} → ${activePoolTrip.to}`;
+    if (activeTripBookings.length === 0) {
+      return {
+        passengerName: 'Demo Passenger',
+        route,
+        amount: activePoolTrip.farePerSeat,
+      };
+    }
+    const passengerName = activeTripBookings
+      .map((b) => b.passengerName)
+      .join(', ');
+    const amount = activeTripBookings.reduce((sum, b) => sum + b.fare, 0);
+    return { passengerName, route, amount };
+  }, [activePoolTrip, activeTripBookings]);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -286,6 +332,32 @@ export function DriverDashboard() {
       type: 'success',
       title: 'Ride started (IN_PROGRESS)',
       detail: 'OTP verified. Passenger booking status updated live.',
+    });
+  };
+
+  const handleOpenPaymentModal = () => {
+    setSelectedPaymentMethod('UPI');
+    setShowPaymentModal(true);
+  };
+
+  const handleConfirmPayment = () => {
+    if (!activePoolTrip) return;
+
+    const recorded = completeRideWithPayment({
+      tripId: activePoolTrip.id,
+      passengerName: paymentSummary.passengerName,
+      route: paymentSummary.route,
+      mode: activePoolTrip.mode,
+      amount: paymentSummary.amount,
+      paymentMethod: selectedPaymentMethod,
+    });
+
+    setShowPaymentModal(false);
+    setActivePoolTripId(null);
+    setFeedback({
+      type: 'success',
+      title: `Ride completed • ${formatCurrency(recorded.amount)} collected via ${recorded.paymentMethod}`,
+      detail: `${recorded.passengerName} • ${recorded.route}`,
     });
   };
 
@@ -779,21 +851,25 @@ export function DriverDashboard() {
 
           {/* Rides + Earnings Stats */}
           <div className="grid grid-cols-2 gap-3 mt-4">
-            <div className="text-center p-3 rounded-xl bg-slate-50">
-              <Car className="w-5 h-5 text-blue-500 mx-auto mb-1" />
+            <div className="text-center p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <Car className="w-5 h-5 text-slate-700 mx-auto mb-1" />
               <p className="text-lg font-bold text-slate-900">
-                {driver?.total_rides ?? 0}
+                {displayedTotalRides}
               </p>
               <p className="text-xs text-slate-500">Rides</p>
             </div>
 
-            <div className="text-center p-3 rounded-xl bg-slate-50">
-              <IndianRupee className="w-5 h-5 text-emerald-500 mx-auto mb-1" />
+            <button
+              type="button"
+              onClick={() => navigate('/driver/earnings')}
+              className="text-center p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 hover:bg-emerald-50 transition-colors cursor-pointer"
+            >
+              <IndianRupee className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
               <p className="text-lg font-bold text-slate-900">
-                {formatCurrency(driver?.total_earnings ?? 0)}
+                {formatCurrency(displayedTotalEarnings)}
               </p>
-              <p className="text-xs text-slate-500">Earnings</p>
-            </div>
+              <p className="text-xs text-emerald-700 font-medium">Earnings</p>
+            </button>
           </div>
         </Card>
 
@@ -851,32 +927,126 @@ export function DriverDashboard() {
             </div>
 
             {activeTripBookings.length > 0 && (
-              <div className="mt-3 p-3 rounded-xl bg-white border border-blue-100 space-y-1.5">
+              <div className="mt-3 p-3 rounded-xl bg-white border border-slate-200 space-y-2.5">
                 <p className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <Users size={14} className="text-blue-600" />
+                  <Users size={14} className="text-slate-900" />
                   Booked Co-Passengers ({activeTripBookings.length})
                 </p>
-                {activeTripBookings.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between text-xs text-slate-600"
-                  >
-                    <span>
-                      {b.passengerName} ({b.passengerGender})
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        b.status === 'RIDE_STARTED'
-                          ? 'text-emerald-600'
-                          : 'text-blue-600'
-                      }`}
+                {activeTripBookings.map((b) => {
+                  const hasGps =
+                    typeof b.pickupLat === 'number' &&
+                    typeof b.pickupLng === 'number';
+                  const landmark = b.pickupLocation?.trim();
+                  const fallbackPickup = landmark || activePoolTrip.from;
+                  const directionsUrl = hasGps
+                    ? `https://www.google.com/maps/dir/?api=1&destination=${b.pickupLat},${b.pickupLng}`
+                    : '';
+                  const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    fallbackPickup
+                  )}`;
+                  return (
+                    <div
+                      key={b.id}
+                      className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-2"
                     >
-                      {b.status === 'RIDE_STARTED'
-                        ? 'Ride Started ✓'
-                        : 'Booked (OTP ready)'}
-                    </span>
-                  </div>
-                ))}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-slate-900">
+                          {b.passengerName}{' '}
+                          <span className="font-medium text-slate-500">
+                            ({b.passengerGender})
+                          </span>
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            b.status === 'RIDE_STARTED'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-blue-100 text-blue-700'
+                          }`}
+                        >
+                          {b.status === 'RIDE_STARTED'
+                            ? 'Ride Started ✓'
+                            : 'Booked (OTP ready)'}
+                        </span>
+                      </div>
+
+                      {hasGps ? (
+                        <div className="pt-2 border-t border-slate-200/70 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="space-y-1 min-w-0">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                <LocateFixed size={11} className="shrink-0" />
+                                Exact GPS Location
+                              </span>
+                              <p className="text-xs font-mono font-semibold text-slate-900">
+                                {b.pickupLat?.toFixed(4)},{' '}
+                                {b.pickupLng?.toFixed(4)}
+                                {typeof b.pickupAccuracy === 'number' && (
+                                  <span className="font-sans font-medium text-emerald-700 ml-1.5">
+                                    ±{Math.round(b.pickupAccuracy)}m
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+
+                            <a
+                              href={directionsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors shrink-0"
+                            >
+                              <Navigation size={13} className="text-emerald-400" />
+                              <span>Navigate to Passenger</span>
+                              <ExternalLink size={11} className="opacity-75" />
+                            </a>
+                          </div>
+
+                          {landmark && (
+                            <p className="text-xs text-slate-600 flex items-center gap-1">
+                              <MapPin
+                                size={12}
+                                className="text-slate-400 shrink-0"
+                              />
+                              <span className="break-words">
+                                Landmark: {landmark}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                          <div className="flex items-start gap-1.5 min-w-0">
+                            <MapPin
+                              size={14}
+                              className="text-emerald-600 shrink-0 mt-0.5"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                                Pickup Location
+                              </p>
+                              <p className="text-xs font-semibold text-slate-900 break-words">
+                                {fallbackPickup}
+                              </p>
+                            </div>
+                          </div>
+
+                          <a
+                            href={searchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 text-slate-900 text-[11px] font-semibold transition-colors shrink-0"
+                          >
+                            <MapPin size={12} className="text-emerald-600" />
+                            <span>Open in Google Maps</span>
+                            <ExternalLink
+                              size={11}
+                              className="text-slate-400"
+                            />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -891,10 +1061,14 @@ export function DriverDashboard() {
                   Start Ride (Verify OTP)
                 </button>
               ) : (
-                <div className="flex-1 min-w-[160px] px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenPaymentModal}
+                  className="flex-1 min-w-[180px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all"
+                >
                   <CheckCircle2 size={16} />
-                  Ride In Progress
-                </div>
+                  End Ride & Collect Payment
+                </button>
               )}
 
               <button
@@ -1074,6 +1248,104 @@ export function DriverDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* End Ride & Record Payment Modal */}
+      {showPaymentModal && activePoolTrip && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="payment-modal-title"
+        >
+          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <IndianRupee size={18} />
+                </div>
+                <h3
+                  id="payment-modal-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  Collect Ride Payment
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 mb-4">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">Passenger</span>
+                <span className="font-semibold text-slate-900 text-right">
+                  {paymentSummary.passengerName}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">Route</span>
+                <span className="font-semibold text-slate-900 text-right">
+                  {paymentSummary.route}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <span className="text-xs font-medium text-slate-600">
+                  Total Fare
+                </span>
+                <span className="text-xl font-extrabold text-slate-900">
+                  {formatCurrency(paymentSummary.amount)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <p className="text-xs font-semibold text-slate-700 mb-2">
+                Select Payment Method
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPaymentMethod('UPI')}
+                  className={`py-3 px-3 rounded-xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+                    selectedPaymentMethod === 'UPI'
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Smartphone size={16} />
+                  <span>UPI</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPaymentMethod('Cash')}
+                  className={`py-3 px-3 rounded-xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+                    selectedPaymentMethod === 'Cash'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Banknote size={16} />
+                  <span>Cash</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleConfirmPayment}
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all"
+            >
+              <CheckCircle2 size={16} />
+              Confirm Payment & Complete Ride
+            </button>
           </div>
         </div>
       )}

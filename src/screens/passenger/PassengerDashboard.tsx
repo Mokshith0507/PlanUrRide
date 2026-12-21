@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Car,
@@ -17,6 +17,9 @@ import {
   Wallet,
   UserCircle,
   Sparkles,
+  LocateFixed,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useRidePool } from '@/context/RidePoolContext';
@@ -55,13 +58,27 @@ export function PassengerDashboard() {
   const [notifyToast, setNotifyToast] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
 
+  // Pickup Location confirmation modal state
+  const [pendingTrip, setPendingTrip] = useState<PoolTrip | null>(null);
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [pickupCoords, setPickupCoords] = useState<{
+    lat: number;
+    lng: number;
+    accuracy: number;
+  } | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
   const displayName =
     profile?.full_name || userName || demoSession?.fullName || 'Passenger';
 
   const activeWomenOnly = userGender === 'Female' && womenOnlyFilter;
 
   const activeBookings = useMemo(
-    () => bookings.filter((b) => b.status !== 'CANCELLED'),
+    () =>
+      bookings.filter(
+        (b) => b.status !== 'CANCELLED' && b.status !== 'COMPLETED'
+      ),
     [bookings]
   );
 
@@ -111,10 +128,78 @@ export function PassengerDashboard() {
     setBookingError(null);
   };
 
-  const handleBookSeat = (tripId: string) => {
+  const handleBookSeat = (trip: PoolTrip) => {
     setBookingError(null);
     setNotifyToast(null);
-    const result = bookSeat(tripId, displayName, userGender);
+    setPickupLocation(trip.from);
+    setPickupCoords(null);
+    setGpsLoading(false);
+    setGpsError(null);
+    setPendingTrip(trip);
+  };
+
+  const handleClosePickupModal = () => {
+    setPendingTrip(null);
+    setPickupCoords(null);
+    setGpsLoading(false);
+    setGpsError(null);
+  };
+
+  const handleCaptureGps = () => {
+    setGpsError(null);
+    if (!navigator.geolocation) {
+      setGpsError(
+        'Live GPS is not supported on this browser. You can still enter an optional landmark below and confirm.'
+      );
+      return;
+    }
+
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setPickupCoords({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: Math.round(position.coords.accuracy),
+        });
+        setGpsLoading(false);
+        setGpsError(null);
+      },
+      (err) => {
+        setGpsLoading(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError(
+            'Location permission denied. No problem — add a landmark below and confirm your booking.'
+          );
+        } else if (err.code === err.TIMEOUT) {
+          setGpsError(
+            'GPS timed out. Try stepping near a window or enter a landmark below instead.'
+          );
+        } else {
+          setGpsError(
+            'Unable to fetch GPS right now. You can still enter a landmark below and confirm.'
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleConfirmBooking = (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingTrip) return;
+
+    const landmark = pickupCoords
+      ? pickupLocation.trim()
+      : pickupLocation.trim() || pendingTrip.from;
+    const result = bookSeat(
+      pendingTrip.id,
+      displayName,
+      userGender,
+      landmark,
+      pickupCoords ?? undefined
+    );
+    handleClosePickupModal();
     if (result.error) {
       setBookingError(result.error);
     }
@@ -262,6 +347,39 @@ export function PassengerDashboard() {
                     <p className="text-xs text-slate-500 mt-0.5">
                       {booking.departureLabel}
                     </p>
+                    {typeof booking.pickupLat === 'number' &&
+                    typeof booking.pickupLng === 'number' ? (
+                      <div className="mt-1.5 space-y-1">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
+                          <LocateFixed size={12} className="shrink-0" />
+                          <span>
+                            Exact GPS shared
+                            {typeof booking.pickupAccuracy === 'number'
+                              ? ` • ±${Math.round(booking.pickupAccuracy)}m`
+                              : ''}
+                          </span>
+                        </span>
+                        {booking.pickupLocation && (
+                          <p className="text-xs font-medium text-slate-600 flex items-center gap-1">
+                            <MapPin
+                              size={12}
+                              className="text-slate-400 shrink-0"
+                            />
+                            <span>{booking.pickupLocation}</span>
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      booking.pickupLocation && (
+                        <p className="text-xs font-medium text-slate-700 mt-1.5 inline-flex items-center gap-1">
+                          <MapPin
+                            size={13}
+                            className="text-emerald-600 shrink-0"
+                          />
+                          <span>Pickup: {booking.pickupLocation}</span>
+                        </p>
+                      )
+                    )}
                   </div>
 
                   {/* Prominent 4-digit Ride OTP */}
@@ -623,7 +741,7 @@ export function PassengerDashboard() {
 
                     <button
                       type="button"
-                      onClick={() => handleBookSeat(trip.id)}
+                      onClick={() => handleBookSeat(trip)}
                       className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold transition-all"
                     >
                       Book Seat
@@ -705,6 +823,147 @@ export function PassengerDashboard() {
           })}
         </div>
       </div>
+
+      {/* Confirm Pickup Location Modal */}
+      {pendingTrip && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pickup-modal-title"
+        >
+          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <MapPin size={18} />
+                </div>
+                <h3
+                  id="pickup-modal-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  Confirm Pickup Location
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={handleClosePickupModal}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+              <p className="text-sm font-bold text-slate-900">
+                {pendingTrip.from} → {pendingTrip.to}
+              </p>
+              <p className="text-xs text-slate-500">
+                {pendingTrip.driverName} • ₹{pendingTrip.farePerSeat} per seat
+              </p>
+            </div>
+
+            <form onSubmit={handleConfirmBooking} className="space-y-3.5">
+              {/* Exact GPS capture button */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleCaptureGps}
+                  disabled={gpsLoading}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-70 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                >
+                  {gpsLoading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Getting Exact GPS…</span>
+                    </>
+                  ) : (
+                    <>
+                      <LocateFixed size={16} />
+                      <span>Use My Exact GPS Location</span>
+                    </>
+                  )}
+                </button>
+
+                {pickupCoords && (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <CheckCircle2
+                        size={15}
+                        className="text-emerald-600 shrink-0 mt-0.5"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-emerald-800">
+                          Exact GPS captured • ±{pickupCoords.accuracy}m
+                        </p>
+                        <p className="text-[11px] font-mono text-emerald-700">
+                          {pickupCoords.lat.toFixed(4)},{' '}
+                          {pickupCoords.lng.toFixed(4)}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPickupCoords(null)}
+                      className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 shrink-0"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+
+                {gpsError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800"
+                  >
+                    {gpsError}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pickup-location-input"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Optional landmark
+                </label>
+                <input
+                  id="pickup-location-input"
+                  type="text"
+                  value={pickupLocation}
+                  onChange={(e) => setPickupLocation(e.target.value)}
+                  placeholder="Optional landmark, e.g., CMRCET Main Gate"
+                  className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {pickupCoords
+                    ? 'Optional backup note shown beneath your exact GPS pin.'
+                    : 'Used as backup if GPS is unavailable or denied.'}
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleClosePickupModal}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold"
+                >
+                  Confirm Booking
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }

@@ -6,7 +6,23 @@ export type PoolMode = 'city_lift' | 'outstation';
 
 export type PoolTripStatus = 'LIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
-export type PoolBookingStatus = 'BOOKED' | 'RIDE_STARTED' | 'CANCELLED';
+export type PoolBookingStatus =
+  | 'BOOKED'
+  | 'RIDE_STARTED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export type PoolPaymentMethod = 'UPI' | 'Cash';
+
+export interface PoolPayment {
+  id: string;
+  date: string;
+  passengerName: string;
+  route: string;
+  mode: PoolMode;
+  amount: number;
+  paymentMethod: PoolPaymentMethod;
+}
 
 export interface PoolTrip {
   id: string;
@@ -33,6 +49,10 @@ export interface PoolBooking {
   tripId: string;
   passengerName: string;
   passengerGender: UserGender;
+  pickupLocation?: string;
+  pickupLat?: number;
+  pickupLng?: number;
+  pickupAccuracy?: number;
   otp: string;
   status: PoolBookingStatus;
   driverName: string;
