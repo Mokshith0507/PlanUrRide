@@ -41,17 +41,22 @@ export function DriverEarnings() {
     }
 
     const fetchPayments = async () => {
-      const { data, error } = await supabase
-        .from('payments')
-        .select('*')
-        .eq('driver_id', profile.id)
-        .eq('payment_status', 'COMPLETED')
-        .order('created_at', { ascending: false });
+      try {
+        const { data, error } = await supabase
+          .from('payments')
+          .select('*')
+          .eq('driver_id', profile.id)
+          .eq('payment_status', 'COMPLETED')
+          .order('created_at', { ascending: false });
 
-      if (!error && data) {
-        setSupabasePayments(data as Payment[]);
+        if (!error && data) {
+          setSupabasePayments(data as Payment[]);
+        }
+      } catch {
+        // Ignore Supabase fetch errors in demo/offline mode
+      } finally {
+        setPaymentsLoading(false);
       }
-      setPaymentsLoading(false);
     };
 
     fetchPayments();
@@ -115,19 +120,19 @@ export function DriverEarnings() {
       <div className="space-y-5">
         {/* Three Summary Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Card className="p-4 bg-slate-900 border-slate-900 text-white">
+          <Card className="p-4 border-slate-200 bg-white">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-300">
+              <span className="text-xs font-semibold text-slate-600">
                 Total Earnings
               </span>
-              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-emerald-400" />
+              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 text-slate-900" />
               </div>
             </div>
-            <p className="text-2xl font-bold tracking-tight">
+            <p className="text-2xl font-bold tracking-tight text-slate-900">
               {formatCurrency(totalEarnings)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-slate-500 mt-1">
               {combinedPayments.length}{' '}
               {combinedPayments.length === 1 ? 'payment' : 'payments'} recorded
             </p>
@@ -218,11 +223,10 @@ export function DriverEarnings() {
                         {formatCurrency(payment.amount)}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          payment.paymentMethod === 'UPI'
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${payment.paymentMethod === 'UPI'
                             ? 'bg-blue-50 text-blue-700 border-blue-200'
                             : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}
+                          }`}
                       >
                         {payment.paymentMethod === 'UPI' ? (
                           <Smartphone size={11} />
